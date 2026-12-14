@@ -12,7 +12,7 @@ import {
 } from './paths.js';
 import { fetchAndVerifyRelease, verifyAndUnpack } from './release.js';
 import { appendPermissions, upsertMcpServer } from './config.js';
-import { installAgents } from './agents.js';
+import { agentsSourceDirFromBin, installAgents } from './agents.js';
 import {
   bold,
   confirm,
@@ -183,7 +183,7 @@ export async function install(opts = {}) {
   } else if (opts.dryRun) {
     log(`  would install 8 agents into ${agentsDir}`);
   } else {
-    const written = installAgents(agentsDir, binDir);
+    const written = installAgents(agentsDir, binDir, agentsSourceDirFromBin(binDir));
     log(ok(`  installed ${written.length} agents into ${agentsDir}`));
   }
 

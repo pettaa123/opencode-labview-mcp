@@ -12,7 +12,7 @@ import {
 } from './paths.js';
 import { fetchAndVerifyRelease, getRelease } from './release.js';
 import { upsertMcpServer } from './config.js';
-import { installAgents } from './agents.js';
+import { agentsSourceDirFromBin, installAgents } from './agents.js';
 import { LABVIEW_PERMISSIONS, swapInstall, verifyExe } from './install.js';
 import {
   bold,
@@ -78,7 +78,7 @@ export async function update(opts = {}) {
   if (opts.noAgents) {
     log('  skipped (--no-agents)');
   } else {
-    const written = installAgents(agentsDir, binDir);
+    const written = installAgents(agentsDir, binDir, agentsSourceDirFromBin(binDir));
     log(ok(`  refreshed ${written.length} agents in ${agentsDir}`));
   }
 

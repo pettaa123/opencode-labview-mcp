@@ -89,13 +89,19 @@ Default user scope:
 | --- | --- |
 | `~/.local/labview-mcp/` | Unpacked upstream release (`bin/LabVIEWMCP.exe`, `bin/pylabview`, `scripts`, `docs`) |
 | `~/.config/opencode/opencode.jsonc` | `mcp.servers.labview` plus the permission rules |
-| `~/.config/opencode/agents/labview-*.md` | Eight subagent definitions |
+| `~/.config/opencode/agents/labview-*.md` | Eight subagent definitions, converted from the release |
 
 Every file the installer touches is backed up first as
 `<name>.bak-labview-mcp-<timestamp>`. Agent files carry a
 `managed by opencode-labview-mcp` marker; `update` overwrites them, `uninstall`
 only deletes files that carry the marker, and a pre-existing hand-written agent
 is backed up rather than silently replaced.
+
+The eight agents are read from the release that `install`/`update` just unpacked
+(installed under `bin/claude/agents` in the upstream zip) and converted to OpenCode
+dialect on the fly — so a fresh `install` of a new `labview-mcp.zip`, or an
+`update`, always refreshes them from the same release, and no stale copy lingers.
+Install fails loudly with a hint to use `--no-agents` if a release ships no agents.
 
 With `--scope project` the config is `./opencode.jsonc` and the agents go to
 `./.opencode/agents/`.
@@ -133,6 +139,30 @@ OpenCode exposes the tools as `labview_<tool>`. The installer adds:
 
 Everything that writes files or drives LabVIEW (`lvai_generate_*`,
 `lvai_apply_*`, `lvai_run_*`, `pylv_apply`, …) keeps the `ask` default.
+
+### Agent permissions
+
+Each converted agent starts from a deny-all and re-allows exactly the tools its
+Claude `tools:` list names, plus the external-directory boundary:
+
+```yaml
+permissions:
+  - { action: "*", resource: "*", effect: "deny" }
+  - { action: "external_directory", resource: "*", effect: "allow" }
+  - { action: "read", resource: "*", effect: "allow" }
+  # ...edit/glob/grep/shell, then the .env asks, then the agent's labview_* tools
+```
+
+OpenCode checks `external_directory` before the `read`/`edit` rules for any path
+outside the session's project, so without that re-allow the deny-all leaves an
+agent blind to everything outside the workspace — its own `bin/scripts`, the
+`%USERPROFILE%\.labviewmcp` export cache, `%TEMP%` helpers, a LabVIEW
+installation. The agents roam the whole machine in Claude Code (`tools:`
+Read/Write/Bash has no directory boundary), so the boundary is allowed outright
+rather than root by root. Note the boundary gates read and edit together: the
+Claude agents had `Write` globally too. The `.env` read prompt from OpenCode's
+base policy, which the deny-all would otherwise drop, is re-added last so agent
+reads of secret files still ask.
 
 ## Verify
 
@@ -191,6 +221,8 @@ shipped as a plugin; the MCP server still has to come from configuration.
 | Tools appear but every call fails | Start LabVIEW, then run `doctor --deep` |
 | Installer refuses to run | Windows x64 only; the package declares `os`/`cpu` |
 | `permission` key error | The config uses the OpenCode 1 format; migrate it to `permissions` |
+| `install` fails to find `bin/claude/agents` | A release predates the bundled agents, or the zip is custom; pass `--no-agents` |
+| Agent cannot read `~/.local/labview-mcp/bin/scripts` or `docs` | The agent files predate the scoped `external_directory` allow; re-run `install` or `update` to regenerate them (`doctor` flags this) |
 
 ## Development
 

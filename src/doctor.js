@@ -103,6 +103,17 @@ export function doctor(opts = {}) {
   step('Agents');
   const agents = installedAgents(agentsDir);
   record(check(agents.length === AGENT_FILES.length, `${agents.length}/${AGENT_FILES.length} agents installed in ${agentsDir}`, `${agents.length}/${AGENT_FILES.length} agents installed in ${agentsDir}`));
+  // Managed agents must re-allow the `external_directory` boundary the deny-all catches — OpenCode
+  // checks it before read/edit, so without it agents cannot even read the MCP install root or the
+  // server's export cache. The current generation allows `*`; anything else is stale. The body text
+  // never contains that rule pair, so matching it identifies the generation.
+  const externalAllowed = /action:\s*"external_directory"\r?\n\s+resource:\s*"\*"/;
+  const stale = agents.filter((name) => !externalAllowed.test(fs.readFileSync(path.join(agentsDir, name), 'utf8')));
+  record(check(
+    stale.length === 0,
+    'agents may access external directories (external_directory * allow present)',
+    `${stale.length} agent(s) predate the external_directory allow and cannot read ${path.join(installRoot, 'bin')} or the ~/.labviewmcp export cache; re-run install: ${stale.join(', ')}`,
+  ));
 
   log(`\n${bold('Summary')}: ${passed} passed, ${failed} failed`);
   if (failed > 0) {
